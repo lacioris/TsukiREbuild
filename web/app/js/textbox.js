@@ -1119,6 +1119,24 @@ export class TextBox {
     el().appendChild(document.createTextNode("\n".repeat(n)));
   }
 
+  // The blank rows above a page's first line (F847: 0x391a0 reads F847 + i before it draws line i). The script counts them before the
+  // line, often while the page that ended is still up, and that page's clear took them along: after a click with nothing waiting in
+  // between (09_00_ARC09_3_1 op 1349: four rows, then the carved line), or at a wait between the rows and the line. A native run of
+  // both draws the line below its rows (row tops 477 and 322 for four and two rows), so a page's first line sets them from the counter.
+  leadRows(n) {
+    if (this.lines.length || this.pageParts.length) return;
+    el().textContent = "\n".repeat(Math.max(0, n | 0));
+  }
+
+  // ... and a page that a save kept without them (made before leadRows) gets them back: only rows that are missing are added.
+  mendLead(n) {
+    const box = el();
+    if (!this.lines.length || this.pagePending) return;
+    let have = 0;
+    for (let c = box.firstChild; c && c.nodeType === 3 && /^\n*$/.test(c.data); c = c.nextSibling) have += c.data.length;
+    if (have < (n | 0)) box.insertBefore(document.createTextNode("\n".repeat((n | 0) - have)), box.firstChild);
+  }
+
   endOfTextPos() {
     const last = el().querySelector(".seg:last-of-type");
     if (!last) return null;

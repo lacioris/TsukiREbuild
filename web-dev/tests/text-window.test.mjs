@@ -254,6 +254,105 @@ test("T7: MSAD after a closed window clears F1103 only: no fade-in, no page clea
   } finally { delete globalThis.document; }
 });
 
+// 09_00_ARC09_3_1 ops 1323-1357: the click that ends a page, the counters' reset, `WKAD C847 1` four times, then the page's one line.
+// Natively the line is on the fifth row (row tops 167 + 77.5 n: 477); a two-row page with a wait before its line has it on the third.
+test("a page's first line stands below the blank rows counted before it, whatever cleared the page in between (F847, 0x391a0)", () => {
+  const els = dom();
+  try {
+    const box = new TextBox();
+    let f823 = 1;
+    box.pageCounter = () => [1, f823];
+    box.setOpen(true, true); box.closed = false;
+    box.add("The page before.", { instant: true });
+    // straight after the click: the rows are counted with the old page still up, and the MSG's clear takes it away
+    box.pagePending = true;
+    f823 = 0;
+    box.addBreak(1); box.addBreak(1); box.addBreak(1); box.addBreak(1);
+    f823 = 1;
+    box.beginMessage();
+    box.leadRows(4);
+    assert.equal(box.pageParts.length, 0);
+    assert.equal(els.text.textContent, "\n\n\n\n");
+    box.add("'Watch out for your brother'", { instant: true });
+    // a later line of the page: its rows are its own, the top is left alone
+    box.leadRows(2);
+    assert.equal(els.text.textContent, "\n\n\n\n");
+    // a wait between the rows and the line: the frame clears the page (F823 is 0), rows and all, and the line still gets them
+    box.pagePending = true;
+    f823 = 0;
+    box.addBreak(1); box.addBreak(1);
+    box.tick(1);
+    assert.equal(els.text.textContent, "");
+    f823 = 1;
+    box.beginMessage();
+    box.leadRows(2);
+    assert.equal(els.text.textContent, "\n\n");
+    // no rows: an empty top
+    box.clear();
+    box.leadRows(0);
+    assert.equal(els.text.textContent, "");
+  } finally { delete globalThis.document; }
+});
+
+test("the engine gives a page's first line its blank rows from F847, and only a first line (MSG with F823 below 2)", async () => {
+  const node = { innerHTML: "", style: { top: "" } };
+  globalThis.document = { getElementById: () => node };
+  try {
+    const calls = [];
+    const text = { pageParts: [], typing: false, intro: false, clear() {}, setIntro() {}, setOpen() {}, addBreak() {}, beginMessage() { calls.push("begin"); },
+      continueMessage() { calls.push("continue"); }, leadRows(n) { calls.push(n); }, setWhole() {}, log() {}, unlog() {}, add: async () => {}, finish() {}, rows: () => ({}) };
+    const vm = new VM({ gfx: {}, audio: { snapshot: () => ({ bgm: null, se: [], last: [], lastMusic: 0 }), stopVoice() {}, voiceDone: () => new Promise(() => {}) }, text });
+    vm.script = { name: "synthetic", ops: [], labels: {} };
+    vm.lines = [];
+    vm.read = new Uint8Array(16);
+    vm.waitAdvance = async () => {};
+    for (let i = 0; i < 4; i++) vm.op_WKAD("C847", "1");       // F823 is 0: the rows before the page's first line
+    assert.equal(vm.vars.F847, 4);
+    vm.op_WKAD("F823", "1");
+    vm.pc = 1; await vm.message("one", false);
+    assert.deepEqual(calls, ["begin", 4]);                     // after the MSG's own clear
+    vm.pc = 2; await vm.message(" and on", true);              // MSAD: the line on screen
+    vm.op_WKAD("C847", "1");
+    vm.op_WKAD("F823", "1");
+    vm.pc = 3; await vm.message("two", false);                 // the page's second line
+    assert.deepEqual(calls, ["begin", 4, "continue", "begin"]);
+    clearTimeout(vm.autoTimer);
+  } finally { delete globalThis.document; }
+});
+
+test("a page a save kept without its blank rows gets the missing ones back (mendLead)", () => {
+  const kids = [];
+  const txt = (data) => ({ nodeType: 3, data });
+  const link = () => kids.forEach((c, i) => { c.nextSibling = kids[i + 1] || null; });
+  const box = { get firstChild() { return kids[0] || null; }, insertBefore(n, ref) { kids.splice(ref ? kids.indexOf(ref) : kids.length, 0, n); link(); },
+    className: "", style: { setProperty() {} }, querySelectorAll: () => [] };
+  globalThis.document = { getElementById: (id) => (id === "text" ? box : null), createTextNode: txt };
+  try {
+    const t = new TextBox();
+    const seg = { nodeType: 1 };
+    const rows = () => kids.filter((c) => c.nodeType === 3).map((c) => c.data).join("");
+    kids.push(seg); link();
+    t.lines = [{ segs: [seg] }];
+    t.mendLead(4);
+    assert.equal(rows(), "\n\n\n\n");
+    assert.equal(kids.at(-1), seg);                           // the rows are above the line
+    t.mendLead(4);
+    assert.equal(rows(), "\n\n\n\n");                         // nothing to add
+    kids.length = 0; kids.push(txt("\n"), seg); link();
+    t.mendLead(3);
+    assert.equal(rows(), "\n\n\n");                            // only what is missing
+    t.mendLead(1);
+    assert.equal(rows(), "\n\n\n");                            // never fewer
+    kids.length = 0; kids.push(seg); link();
+    t.pagePending = true;                                     // the page that ended, still up: the rows are the next page's
+    t.mendLead(4);
+    assert.equal(rows(), "");
+    t.pagePending = false; t.lines = [];                      // no page
+    t.mendLead(4);
+    assert.equal(rows(), "");
+  } finally { delete globalThis.document; }
+});
+
 test("a page counter F823 below 1 clears the page on the next frame the panel is up (0x391a0 -> 0x53ab0)", () => {
   const els = dom();
   try {

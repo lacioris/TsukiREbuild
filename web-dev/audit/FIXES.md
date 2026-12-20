@@ -2520,3 +2520,31 @@ loaded here. **Not run:** the Android and desktop apps (their Import / Export go
 which are unchanged; the page's code for them is pinned by the tests only). The apps are expected to get this with their next update from
 the site, since no wrapper file changed. By touch (844 x 390 and upright 390 x 844, en and ru, the longest loaded line showing) every row
 of the tab stays inside the page.
+
+## A page's first line lost the blank rows above it, 2026-12-19
+
+**Reported (a translation team, through the translator tool, 2026-12-19):** `09_00_ARC09_3_1` from command 1323 ("Play from here") shows its
+one line, the words carved in the gazebo's ceiling, on the page's first row, where the tool's own preview has it mid-screen. "I've
+encountered this many times."
+**Before:** the script counts a page's blank rows before the page's first line (`WKAD C847 1` with F823 at 0, so F847), and `op_WKAD` put
+them into the text box as it met them (`TextBox.addBreak`). At that moment the page that ended is usually still in the box, and its clear
+took the new rows along: the MSG's own clear (`beginMessage`, a page ended by a click with no frame in between), or the frame's clear of an
+ended page (`clearEndedPage`, F823 below 1) when a wait stood between the rows and the line. It happened in ordinary play as well as in a
+jump. 190 pages open with blank rows (130 with one, 23 with four, up to nine): on the 118 with a frame-ending command before the rows the
+old page had as a rule gone by then (not checked page by page); the 42 that follow the click directly were wrong, and the 30 with a wait
+after the rows were wrong wherever the window was up at that wait. The tool's preview lays each page out from an empty box, which is why it was right. Every script counts the
+rows the same way (first MSG at F823 1, no row counted between `WKAD F823 1` and the MSG, no choice opening such a page), in the English,
+Japanese and Russian scripts alike.
+**In the native game** (the PC build, headless, a seven-page scene of the real commands in 00_00's slot): four rows straight after a click
+put the line on the fifth row (ink top 477; rows are 167 + 77.5 n), two rows then `WTTM 400` then the line on the third (322), a wait
+then three rows then a two-row line on the fourth and fifth (400, 477), plain pages at 167. 0x391a0 reads F847 + i before it draws line i,
+so nothing a clear does can lose them there.
+**Changed:** `vm.js` `message`: a MSG with F823 below 2 calls `TextBox.leadRows(F847)` after `beginMessage`, which sets an empty page's top
+to that many blank rows. `restore` calls `TextBox.mendLead(F847)` on a restored page with lines (not a MSG's own record, not a page that
+is waiting to be cleared), which adds only the rows missing, so a save made on such a page before this shows right when loaded.
+**Checked:** the same scene in the port (the scene's JSON routed in, Chromium 1920 x 1080): before, pages 2 and 4 on the first row; after,
+every page on the native's row (`.seg` tops 161 + 77.5 n: 471, 316, 394). The reported page by jump and by clicking on from the page
+before, English and Japanese (488 = 164 + 4 x 81), and the page after it on the first row. Fifteen real pages of the four kinds across
+the game: each first line as many rows down as F847. A save of the page with its rows taken out loads with them back; one with them, and
+a plain page's, load unchanged. `text-window.test.mjs`: three new tests (the box, the MSG's call, the save's repair). **Not run:** the
+Android and desktop apps (page code only, no wrapper file changed: they get it with their next update).

@@ -1472,6 +1472,8 @@ export class VM {
     // MSG (0x6e0d0) fades a closed or faded window back in over 18 frames and clears the page that ended; MSAD
     // (0x6e950) only clears F1103 and adds to the line on screen
     if (inline) this.text.continueMessage?.(); else this.text.beginMessage();
+    // a page's first line stands below the blank rows the script gave it (F847), whatever cleared the page before it (TextBox.leadRows)
+    if (!inline && (this.getVar("F823") || 0) < 2) this.text.leadRows?.(this.getVar("F847") || 0);
     const { ids, text, color, edge, noWait, noClick, glue, keep } = this.parseMessage(arg);
     // Whether the message was read: its ZM name's Z command (zStep) marks the message before it, may end an instant
     // run, and leaves this one's block and index for 0x6e0d0 to test (0x53a60, kept in 0xae08c8). MSAD has no Z
@@ -2568,6 +2570,7 @@ export class VM {
     const el = document.getElementById("text");
     el.innerHTML = s.html || "";
     this.text.adoptPage?.();
+    if (!s.msgStart && (this.vars.F823 || 0) >= 1) this.text.mendLead?.(this.vars.F847 || 0);   // (a save from before the first line kept its blank rows)
     if (rewind) this.text.unlog(s.logged);
     // Every restore ends with the layers' tweens at their targets (0x5d7e0 / 0x814c0 -> 0x328f0 clears the records'
     // tween offsets): a fade or a move that was under way at the point is finished.
