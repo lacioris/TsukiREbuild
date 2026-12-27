@@ -15,6 +15,8 @@ html.touch #stage, html.touch #stage * { -webkit-tap-highlight-color: transparen
 html.touch #stage :focus { outline: none; }
 html.touch #stage { touch-action: none; }
 html.touch .slotlist, html.touch .logscroll { touch-action: pan-y; }
+/* (an iPhone held upright, the picture turned (touch.js sidewaysPoints): a list's own up and down is the screen's across) */
+html.touch.sideways .slotlist, html.touch.sideways .logscroll { touch-action: pan-x pan-y; }
 /* No hint bar along the bottom on a touch device (the user's request, 2026-11-10): there are no keys to name, and Back has its button.
    The log, which ended at the bar, runs to the bottom. */
 html.touch .helpbar, html.touch .fc-help { display: none; }

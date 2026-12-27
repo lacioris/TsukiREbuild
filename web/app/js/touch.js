@@ -5,7 +5,8 @@
 //                 log; a finger held still fast forwards while it stays; a tap with two fingers hides the text
 //   Back          the game's own touch Back button (native 0x4a410: back_btn at the bottom right, sliding in from the edge)
 //   the menus     an item lights as it is pressed and is chosen by the tap; lists move under the finger
-//   portrait      a screen asks for the device to be turned, and the game is held under it as under a hidden tab
+//   portrait      a screen asks for the device to be turned, and the game is held under it as under a hidden tab; on an iPhone the
+//                 picture is turned instead (sidewaysPoints)
 // The screens' own parts (larger plates, wider rows, the two-tap rule of choices and the flowchart) are in ui.js,
 // gallery.js, flowchart.js and home.js, each behind ui.touch, with their measures here (TOUCH).
 import { AR } from "./lang.js";
@@ -23,6 +24,8 @@ export const TOUCH = {
   // Android WebView drop a tap that comes soon after a swipe (about 200 ms after it on a OnePlus, 2026-11-23: down and up arrive, no
   // click), so a quick tap on the panel's button right after swiping the panel down did nothing. A browser's click comes within a few ms.
   owed: 150,
+  // The strip along the bottom of an iPhone's turned picture (sidewaysPoints), in points from the edge of the glass: see installTouch.
+  edge: 20,
   // A tap in the top strip of the story's picture brings the panel down, as the mouse at the top does (stage pixels).
   topZone: 86,
   // The control panel (ui.js buildPanel): the game's panel plates, uncut (220 x 62), drawn at `scale` in `cols` columns
@@ -107,6 +110,39 @@ export function appleTouch(win = globalThis) {
   const n = win.navigator;
   if (!n) return false;
   return /iPhone|iPad|iPod/.test(n.userAgent || "") || (n.vendor === "Apple Computer, Inc." && n.maxTouchPoints > 1);
+}
+
+// An iPhone, one that asks for desktop pages too (it then calls itself a Mac, as an iPad does, but its screen is a phone's).
+export function iPhone(win = globalThis) {
+  if (!appleTouch(win)) return false;
+  const ua = win.navigator.userAgent || "", s = win.screen;
+  return /iPhone|iPod/.test(ua) || (!/iPad/.test(ua) && !!s && Math.min(s.width, s.height) < 600);
+}
+
+// An iPhone held upright. Its browsers can put no page full screen and lock no orientation, so the tap that turns the picture on an
+// Android phone did nothing there, and with the phone's own rotation locked there was no way past the rotate screen. So there the page
+// turns the picture itself: the stage is drawn a quarter turn clockwise (touch.place), its top along the screen's right edge, as large as
+// the upright window allows, and the player holds the phone level (its top to the left, as for a film).
+// Everything that reads a finger's place or an element's asks the browser, which answers for the upright window. While `width()` gives
+// that window's width (0: nothing is turned) the answers are turned back here, once for the whole page: a point (x, y) of the window is
+// (y, width - x) of the level one, and the screens, the lists, the sliders and the gestures work as they are. Not the page's own events
+// (owe, below), whose place is one read here already. Installed on an iPhone only.
+export function sidewaysPoints(win, width) {
+  for (const name of ["MouseEvent", "PointerEvent", "Touch", "GestureEvent"]) {
+    const proto = win[name]?.prototype;
+    const x = proto && Object.getOwnPropertyDescriptor(proto, "clientX")?.get, y = proto && Object.getOwnPropertyDescriptor(proto, "clientY")?.get;
+    if (!x || !y) continue;   // (a PointerEvent has a MouseEvent's)
+    const turned = (e) => (e.isTrusted === false ? 0 : width());
+    Object.defineProperty(proto, "clientX", { configurable: true, enumerable: true, get() { return turned(this) ? y.call(this) : x.call(this); } });
+    Object.defineProperty(proto, "clientY", { configurable: true, enumerable: true, get() { const w = turned(this); return w ? w - x.call(this) : y.call(this); } });
+  }
+  const level = (r, w) => new win.DOMRect(r.top, w - r.right, r.height, r.width);
+  for (const name of ["Element", "Range"]) {
+    const proto = win[name]?.prototype, one = proto?.getBoundingClientRect, all = proto?.getClientRects;
+    if (!one || !all) continue;
+    proto.getBoundingClientRect = function () { const r = one.call(this), w = width(); return w ? level(r, w) : r; };
+    proto.getClientRects = function () { const rs = all.call(this), w = width(); return w ? Array.from(rs, (r) => level(r, w)) : rs; };
+  }
 }
 
 // The page's own scale on an iPhone or an iPad. WebKit draws each layer of a page at its laid-out size times the screen's density, however
@@ -242,6 +278,7 @@ const NONE = { on: false, unit: 1, held: false, bind() {}, place() {}, storyClic
 //   on           touch-first
 //   unit         the CSS pixels in one of the screen's points (fitPage)
 //   held         the rotate screen is up
+//   sideways     an iPhone held upright: the width of its window, which the picture is turned in (0: it is not)
 //   place(stage) fits the stage (main.js fitStage)
 //   bind(o)      the game's parts, once they exist: { ui, vm, audio, act: { fast(down), log(), hide(), choosing(), movie(), refit() } }
 //   storyClick(e) a click that reached the story's screen: true if it was the panel's (it closed it, or it was at the top strip)
@@ -251,7 +288,7 @@ export function installTouch({ win = window, doc = document } = {}) {
   root.classList.add("touch");
   const unit = fitPage(win, doc);
   if (unit !== 1) root.style.setProperty?.("--unit", String(unit));   // touch.css: the safe area's insets, in the page's pixels
-  const touch = { on: true, unit, held: false, ui: null, vm: null, audio: null, act: null };
+  const touch = { on: true, unit, held: false, sideways: 0, ui: null, vm: null, audio: null, act: null };
   // the art only a touch device draws, read now: the rotate screen has it the moment the device is turned
   for (const a of ["DISP_PARTS_JA/back_btn", "DISP_PARTS_JA/voice_icon", "DISP_PARTS_JA/menuBG01_upscale", "DISP_PARTS_JA/mode_ring_1", "DIALOG_PARTS_JA/dialog_win", "TITLE_PARTS_JA/title_titlelog"]) {
     if (win.Image) new win.Image().src = `${ART}/${a}.webp`;
@@ -267,13 +304,25 @@ export function installTouch({ win = window, doc = document } = {}) {
     const s = win.getComputedStyle(probe), n = (v) => parseFloat(v) || 0;
     return { top: n(s.paddingTop), right: n(s.paddingRight), bottom: n(s.paddingBottom), left: n(s.paddingLeft) };
   };
-  touch.fit = () => stageFit(win.innerWidth, win.innerHeight, insets());
+  const phone = iPhone(win);
+  if (phone) sidewaysPoints(win, () => touch.sideways);
+  // (the turned picture's left is the window's top: so are its insets)
+  touch.fit = () => {
+    const i = insets(), w = win.innerWidth, h = win.innerHeight;
+    return touch.sideways ? stageFit(h, w, { top: i.right, right: i.bottom, bottom: i.left, left: i.top }) : stageFit(w, h, i);
+  };
   // While the opening page is up (main.js touch.upright) a window held upright gets a stage of its own shape: TOUCH.homeUpright.w
   // wide, as tall as the window, inside the safe area; the opening page lays itself out for it (home.js, html.upright). Else the
   // game's 1920 x 1080, fitted.
   touch.uprightNow = () => !!touch.upright?.() && win.innerHeight > win.innerWidth;
+  const lay = () => {
+    const w = win.innerWidth;
+    touch.sideways = phone && win.innerHeight > w && !touch.upright?.() ? w : 0;
+    root.classList.toggle("sideways", touch.sideways > 0);
+  };
   touch.place = (stage) => {
     const up = touch.uprightNow();
+    lay();
     root.classList.toggle("upright", up);
     if (up) {
       const i = insets(), k = (win.innerWidth - i.left - i.right) / T.homeUpright.w;
@@ -284,7 +333,7 @@ export function installTouch({ win = window, doc = document } = {}) {
     }
     stage.style.width = stage.style.height = "";
     const f = touch.fit();
-    stage.style.transform = `translate(${f.x}px, ${f.y}px) scale(${f.k})`;
+    stage.style.transform = `${touch.sideways ? `translate(${touch.sideways}px, 0px) rotate(90deg) ` : ""}translate(${f.x}px, ${f.y}px) scale(${f.k})`;
   };
 
   // ---- portrait: the rotate screen, and the game held under it -------------------------------------------------------
@@ -329,7 +378,8 @@ export function installTouch({ win = window, doc = document } = {}) {
   const turned = () => {
     const w = win.innerWidth, h = win.innerHeight, k = Math.min(w / 900, h / 1300);
     box.style.transform = `translate(-50%, -50%) scale(${k})`;
-    hold(h > w && !touch.upright?.());   // (not while the opening page is up: it has a layout for an upright window)
+    lay();
+    hold(h > w && !touch.upright?.() && !touch.sideways);   // (not while the opening page is up: it has a layout for an upright window)
     touch.act?.refit();
   };
   touch.reorient = turned;   // main.js, once the opening page has gone
@@ -371,6 +421,26 @@ export function installTouch({ win = window, doc = document } = {}) {
   win.addEventListener("contextmenu", (e) => { if (lastPointer === "mouse") return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
   // (iOS: two fingers would zoom the page whatever the viewport says)
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) win.addEventListener(type, (e) => e.preventDefault(), { capture: true, passive: false });
+
+  // An iPhone's browser takes a finger that comes in over the left edge of the glass for its own Back, and leaves the game. Under a turned
+  // picture that edge is its bottom, where a swipe up to the log starts. A touch refused as it starts is the page's (the pointer events
+  // still come), but the browser makes no click of it: a tap there (the lower part of the Back button) is clicked by the page.
+  if (phone) {
+    let edge = null;
+    win.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      edge = null;
+      if (!touch.sideways || e.touches.length !== 1 || touch.sideways - t.clientY > T.edge * unit) return;
+      if (e.cancelable) e.preventDefault();
+      edge = { id: t.identifier, x: t.clientX, y: t.clientY, at: now(), target: e.target };
+    }, { capture: true, passive: false });
+    win.addEventListener("touchend", (e) => {
+      const t = e.changedTouches[0], d = edge;
+      edge = null;
+      if (!d || e.touches.length || t.identifier !== d.id || now() - d.at >= T.hold || Math.hypot(t.clientX - d.x, t.clientY - d.y) > T.slop * unit || !d.target.isConnected) return;
+      d.target.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: win, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+    }, true);
+  }
 
   // ---- the story's gestures ----------------------------------------------------------------------------------------
   const gesture = new StoryTouch(unit === 1 ? T : { ...T, slop: T.slop * unit, swipe: T.swipe * unit });   // (a finger's travel is the same on the glass)

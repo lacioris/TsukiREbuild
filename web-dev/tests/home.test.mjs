@@ -81,7 +81,7 @@ test("built from the game's art: the panel's strip and plates, Config's panel, t
 
 test("on a phone held upright the opening page has a layout of its own and no rotate screen; that comes only once PLAY ONLINE has started the game", () => {
   const touch = source("js/touch.js"), main = source("js/main.js"), home = source("js/home.js"), css = source("touch.css");
-  assert.match(touch, /hold\(h > w && !touch\.upright\?\.\(\)\);/, "no rotate screen while the opening page is up");
+  assert.match(touch, /hold\(h > w && !touch\.upright\?\.\(\) && !touch\.sideways\);/, "no rotate screen while the opening page is up (nor on an iPhone: touch.test.mjs)");
   assert.match(touch, /touch\.uprightNow = \(\) => !!touch\.upright\?\.\(\) && win\.innerHeight > win\.innerWidth;/);
   assert.match(touch, /root\.classList\.toggle\("upright", up\);/);
   assert.match(touch, /stage\.style\.width = `\$\{T\.homeUpright\.w\}px`;/, "the stage 1080 wide and as tall as the window");

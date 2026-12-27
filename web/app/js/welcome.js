@@ -137,6 +137,20 @@ export const SECTIONS = [
     "This was built with Claude, Anthropic's AI model, under human direction: the goals, the decisions and the playing and judging of every result were human, and most of the code was written by the AI.",
   ] },
 ];
+// How to have the game full screen on an iPhone, whose browsers can put no page full screen: the page added to the Home Screen opens with no browser
+// bars (index.html apple-mobile-web-app-capable). On an iPhone, on the PLAY ONLINE tab, over TOUCH_INTRO, unless the page was opened from that icon
+// (home.js homeScreenDue). The buttons' names are Apple's own, in each language's table as in Apple's guide in that language. What is opened from the
+// icon has a storage of its own (iOS 18.5: nothing of Safari's is in it), so the saves are moved with SAVE DATA's file.
+export const HOME_SCREEN = [
+  ["h", "Full screen on iPhone"],
+  "Add this page to the Home Screen and the game opens from its own icon, like an app, with no browser bars around the picture.",
+  ["rows", [
+    ["1. Share", "Tap the Share button. On newer iOS it is in the menu beside the address."],
+    ["2. Add", "Scroll down and tap Add to Home Screen. If Open as Web App is there, leave it on, then tap Add."],
+    ["3. Play", "Open the new icon and start the game from there."],
+  ]],
+  ["note", "The icon keeps its own saves and does not see this browser's. To bring them over, use SAVE DATA: Export here, then Import there."],
+];
 // How to play by touch: on a touch device, on the PLAY ONLINE tab (home.js).
 export const TOUCH_INTRO = [
   ["h", "Playing by touch"],

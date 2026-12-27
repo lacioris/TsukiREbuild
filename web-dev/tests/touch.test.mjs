@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { TOUCH, TOUCH_HINTS, TOUCH_CONTROLS, FrameGate, StoryTouch, appleTouch, backX, barPlace, fitPage, installTouch, pinch, stageFit, touchFirst } = await import("../../web/app/js/touch.js");
+const { TOUCH, TOUCH_HINTS, TOUCH_CONTROLS, FrameGate, StoryTouch, appleTouch, backX, barPlace, fitPage, iPhone, installTouch, pinch, sidewaysPoints, stageFit, touchFirst } = await import("../../web/app/js/touch.js");
 const { UI, HINTS, QUICK_BAR } = await import("../../web/app/js/ui.js");
 const { KeyMap } = await import("../../web/app/js/keys.js");
 const { fakeContext, withContext } = await import("./fake-audio.mjs");
@@ -862,6 +862,112 @@ test("in portrait the rotate screen is up and the game is held: clocks, sound, m
   assert.match(main, /else if \(!touch\.held\) audio\.ctx\.resume\(\);/, "coming back to the tab in portrait does not start the sound");
 });
 
+// ---- an iPhone held upright: the picture turned -------------------------------------------------------------------------
+test("an iPhone is told from an iPad, also where it asks for desktop pages and calls itself a Mac", () => {
+  const phone = { width: 393, height: 852 }, tablet = { width: 744, height: 1133 };
+  assert.equal(iPhone({ navigator: IPHONE, screen: phone }), true);
+  assert.equal(iPhone({ navigator: IPHONE }), true);
+  assert.equal(iPhone({ navigator: IPAD, screen: tablet }), false);
+  assert.equal(iPhone({ navigator: IPAD, screen: phone }), !/iPad/.test(IPAD.userAgent), "a Mac's name on a phone's screen");
+  assert.equal(iPhone({ navigator: ANDROID, screen: phone }), false);
+  assert.equal(iPhone({ navigator: MAC, screen: { width: 1512, height: 982 } }), false);
+  assert.equal(iPhone({}), false);
+});
+
+test("an iPhone held upright has the picture turned a quarter round, not the rotate screen, and the game goes on; the opening page stays upright", () => {
+  const r = rig({ w: 1179, h: 1977, iphone: 3 });
+  let home = true;
+  const touch = installTouch({ win: r.win, doc: r.doc });
+  touch.upright = () => home;
+  touch.reorient();
+  touch.place(r.stage);
+  assert.deepEqual([touch.held, touch.sideways, r.html.cls.has("upright"), r.html.cls.has("sideways")], [false, 0, true, false]);
+  assert.doesNotMatch(r.stage.style.transform, /rotate/);
+  home = false;
+  touch.bind({ ui: r.ui, vm: r.vm, audio: r.audio, act: r.act });
+  r.calls.length = 0;
+  touch.reorient();
+  touch.place(r.stage);
+  assert.deepEqual([touch.held, touch.sideways, r.html.cls.has("turn"), r.html.cls.has("sideways")], [false, 1179, false, true]);
+  assert.deepEqual(r.calls.filter((c) => c !== "refit"), [], "no clock, sound or movie is stopped");
+  // as large as the window allows once turned, and centred in it: (x, y) of the level window is (1179 - y, x) of the upright one
+  const f = stageFit(1977, 1179);
+  assert.deepEqual(touch.fit(), f);
+  assert.equal(r.stage.style.transform, `translate(1179px, 0px) rotate(90deg) translate(${f.x}px, ${f.y}px) scale(${f.k})`);
+  // the notch above the window is at the turned picture's left
+  r.win.getComputedStyle = () => ({ paddingTop: "177px", paddingRight: "0px", paddingBottom: "102px", paddingLeft: "0px" });
+  assert.deepEqual(touch.fit(), stageFit(1977, 1179, { left: 177, right: 102 }));
+  r.win.getComputedStyle = () => ({ paddingTop: "0px", paddingRight: "0px", paddingBottom: "0px", paddingLeft: "0px" });
+  // the phone held level: the picture as it always was
+  r.resize(2556, 1179);
+  touch.place(r.stage);
+  assert.deepEqual([touch.held, touch.sideways, r.html.cls.has("sideways")], [false, 0, false]);
+  assert.match(r.stage.style.transform, /^translate\([^)]*\) scale\([^)]*\)$/);
+  assert.ok(source("touch.css").includes("html.touch.sideways .slotlist, html.touch.sideways .logscroll { touch-action: pan-x pan-y; }"));
+});
+
+test("while the picture is turned a finger's place and an element's are the level window's; the page's own events are left as they were made", () => {
+  let width = 0;
+  class MouseEvent { constructor(x, y, own = false) { this.at = [x, y]; this.isTrusted = !own; } get clientX() { return this.at[0]; } get clientY() { return this.at[1]; } }
+  class PointerEvent extends MouseEvent {}
+  class Touch { constructor(x, y) { this.at = [x, y]; } get clientX() { return this.at[0]; } get clientY() { return this.at[1]; } }
+  class DOMRect { constructor(x, y, w, h) { Object.assign(this, { left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }); } }
+  class Element { getBoundingClientRect() { return new DOMRect(100, 200, 30, 50); } getClientRects() { return [new DOMRect(0, 0, 400, 10), new DOMRect(100, 200, 30, 50)]; } }
+  sidewaysPoints({ MouseEvent, PointerEvent, Touch, DOMRect, Element }, () => width);
+  const read = (e) => [e.clientX, e.clientY], box = ({ left, top, right, bottom, width, height }) => [left, top, right, bottom, width, height];
+  assert.deepEqual([read(new PointerEvent(100, 200)), box(new Element().getBoundingClientRect())], [[100, 200], [100, 200, 130, 250, 30, 50]], "nothing turned, nothing changed");
+  width = 400;
+  for (const e of [new MouseEvent(100, 200), new PointerEvent(100, 200), new Touch(100, 200)]) assert.deepEqual(read(e), [200, 300]);
+  assert.deepEqual(read(new MouseEvent(100, 200, true)), [100, 200]);
+  assert.deepEqual(box(new Element().getBoundingClientRect()), [200, 270, 250, 300, 50, 30]);
+  assert.deepEqual(new Element().getClientRects().map(box), [[0, 0, 10, 400, 10, 400], [200, 270, 250, 300, 50, 30]]);
+  // no other device's page is touched
+  assert.equal(source("js/touch.js").split("sidewaysPoints(win").length, 3);
+  assert.match(source("js/touch.js"), /if \(phone\) sidewaysPoints\(win, /);
+});
+
+test("a finger from the edge of the glass under an iPhone's turned picture is the page's, not the browser's Back, and its tap is clicked by the page", () => {
+  const r = rig({ w: 1179, h: 1977, iphone: 3 }), made = [];
+  r.win.MouseEvent = class { constructor(type, o) { Object.assign(this, { type, ...o }); } };
+  r.stage.dispatchEvent = (e) => made.push([e.type, e.clientX, e.clientY]);
+  const touch = installTouch({ win: r.win, doc: r.doc });
+  touch.bind({ ui: r.ui, vm: r.vm, audio: r.audio, act: r.act });
+  // (the places are the level window's here, as the browser's own events give them once turned: its bottom is y 1179)
+  const at = (y, x = 900) => ({ identifier: 5, clientX: x, clientY: y });
+  const tap = (y0, y1 = y0, ms = 60) => {
+    const e = r.fire("touchstart", { touches: [at(y0)] });
+    r.advance(ms);
+    r.fire("touchend", { touches: [], changedTouches: [at(y1)] });
+    return e.prevented;
+  };
+  assert.equal(tap(1179 - 59), true);
+  assert.deepEqual(made, [["click", 900, 1120]]);
+  made.length = 0;
+  assert.equal(tap(1179 - 61), false, "further in it is the browser's to click");
+  assert.equal(tap(1175, 800), true, "a swipe up from the edge: refused, and no click");
+  assert.equal(tap(1175, 1175, TOUCH.hold + 10), true, "nor one held");
+  r.fire("touchstart", { touches: [at(1175)] });
+  r.fire("touchstart", { touches: [at(1175), at(600)] });
+  r.fire("touchend", { touches: [], changedTouches: [at(1175)] });
+  assert.deepEqual(made, [], "nor two fingers");
+  r.resize(2556, 1179);
+  assert.equal(tap(1175), false, "held level the bottom edge is the browser's as before");
+  assert.deepEqual(made, []);
+});
+
+test("an iPhone is told under PLAY ONLINE's prompt how to add the page to its Home Screen, unless it was opened from there; no other device is", async () => {
+  const { homeScreenDue } = await import("../../web/app/js/home.js");
+  const { HOME_SCREEN } = await import("../../web/app/js/welcome.js");
+  assert.equal(homeScreenDue({ navigator: IPHONE }), true);
+  assert.equal(homeScreenDue({ navigator: { ...IPHONE, standalone: false } }), true);
+  assert.equal(homeScreenDue({ navigator: { ...IPHONE, standalone: true } }), false, "opened from its icon");
+  assert.equal(homeScreenDue({ navigator: IPAD, screen: { width: 744, height: 1133 } }), false);
+  assert.equal(homeScreenDue({ navigator: ANDROID, screen: { width: 393, height: 852 } }), false);
+  assert.equal(homeScreenDue({}), false);
+  const words = JSON.stringify(HOME_SCREEN);
+  for (const s of ["Share button", "Add to Home Screen", "Open as Web App", "Export here", "Import there"]) assert.ok(words.includes(s), s);
+});
+
 test("the Back button is the game's own, in touch.js only: it slides in while a screen has a Back, is its Back, and stays away from the story's questions and movies", () => {
   const B = TOUCH.back;
   assert.deepEqual([B.x, B.y, B.w, B.h, B.cells, B.rate], [1640, 952, 280, 128, [[8, 16], [8, 168]], 0.04]);
@@ -1219,7 +1325,7 @@ test("the opening page on a touch device: its six plates three over three in the
   const h = source("js/home.js"), B = TOUCH.bar, H = TOUCH.home;
   assert.equal(TABS.length, 6);
   assert.equal(H.cols, 3, "three plates over three");
-  assert.match(h, /const blocks = T && k === PLAY && n === 0 \? \[\.\.\.kept, \.\.\.TOUCH_INTRO\] : kept;/);
+  assert.match(h, /const blocks = T && k === PLAY && n === 0 \? \[\.\.\.kept, \.\.\.\(homeScreenDue\(\) \? HOME_SCREEN : \[\]\), \.\.\.TOUCH_INTRO\] : kept;/);
   assert.match(h, /const accel = T \? "on" : glAccel\(\);/, "no hardware acceleration notice by touch");
   assert.deepEqual(TABS[PLAY].sections.at(-1).blocks.at(-1), ["press"], "the prompt before the notes");
   assert.equal(TOUCH_INTRO[0][0], "h");

@@ -31,6 +31,7 @@ function pageStrings() {
   };
   for (const app of [null, "android"]) for (const t of H.tabsFor(app)) { add(t.plate); for (const s of t.sections) { add(s.head); s.blocks.forEach(block); } }
   W.TOUCH_INTRO.forEach(block);
+  W.HOME_SCREEN.forEach(block);
   add(H.GPU_NOTICE.head); add(H.GPU_NOTICE.off); block(["rows", H.GPU_NOTICE.rows]);
   add(H.NO_GL.head); add(H.NO_GL.why); block(["rows", H.NO_GL.rows]);
   for (const v of Object.values(H.SAVE_TEXT_EN)) add(v);

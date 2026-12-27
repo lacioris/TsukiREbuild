@@ -14,10 +14,10 @@
 // page has the app's updates (update.js). What a browser does for the page the app does through apphost.js: Export's file goes where the player
 // chooses, and a link opens in the system's browser.
 import { sprite, quickBarArt, panelBack } from "./ui.js";
-import { TOUCH, appleTouch } from "./touch.js";
+import { TOUCH, appleTouch, iPhone } from "./touch.js";
 import { MEDIA_TEXT, mediaLine, moviesPlay, soundPlays } from "./formats.js";
 import { ButtonState, pressPulse } from "./uifx.js";
-import { SECTIONS, TOUCH_INTRO, blockEl } from "./welcome.js";
+import { HOME_SCREEN, SECTIONS, TOUCH_INTRO, blockEl } from "./welcome.js";
 import { ENGLISH, LANG, UILANG, asset, chooseEnglish, chooseLang, chosenLang, langToOffer, refuseLang } from "./lang.js";
 import { LANGUAGE_TABLE, downloadNoteOf, gatedOf, platesOf, rowsOf, startLinesOf } from "./languages.js";
 import { tr, trBlock, localize } from "./sitewords.js";
@@ -38,6 +38,9 @@ const FADE = { in: 0.024, out: 0.02, to: 1.2 };                          // Conf
 const PRESS = { w: 472, h: 88 };                                          // the title's prompt (TITLE_PARTS_JA/press_start), at its size
 const ART = ["TITLE_PARTS_JA/title_bg1", "TITLE_PARTS_JA/title_titlelog", "TITLE_PARTS_JA/press_start", "DISP_PARTS_JA/menuBG01_upscale", "DIALOG_PARTS_JA/dialog_BG",
   "CONF_PARTS_JA/config_innerbg", "MODEPNL_PARTS_JA/modepanel_window", "MENU_PARTS_JA/underline"];
+
+// Whether PLAY ONLINE says how to add the page to the Home Screen: on an iPhone, unless it was opened from there (`standalone`, WebKit's own).
+export const homeScreenDue = (win = globalThis) => iPhone(win) && !win.navigator.standalone;
 
 export function homeDue(query) {
   return !query.has("script");
@@ -858,9 +861,9 @@ export async function openHome(ui, { started = null } = {}) {
       inner.replaceChildren(...TABS[k].sections.map((s, n) => {
         const part = el("div", s.cls ? `hm-part ${s.cls}` : "hm-part");
         // (on a touch device the PLAY ONLINE page also says, under its prompt, how the game is played by touch: there are no hints to find by resting a
-        // pointer)
+        // pointer; and on an iPhone, before that, how to have it full screen)
         const kept = s.blocks.filter((b) => (b[0] !== "gpu" || accel !== "on") && !(T && b === FULL_KEY_LINE));
-        const blocks = T && k === PLAY && n === 0 ? [...kept, ...TOUCH_INTRO] : kept;
+        const blocks = T && k === PLAY && n === 0 ? [...kept, ...(homeScreenDue() ? HOME_SCREEN : []), ...TOUCH_INTRO] : kept;
         part.append(el("h2", "", tr(s.head)), ...blocks.map(block));
         return part;
       }));

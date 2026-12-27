@@ -2548,3 +2548,33 @@ before, English and Japanese (488 = 164 + 4 x 81), and the page after it on the 
 the game: each first line as many rows down as F847. A save of the page with its rows taken out loads with them back; one with them, and
 a plain page's, load unchanged. `text-window.test.mjs`: three new tests (the box, the MSG's call, the save's repair). **Not run:** the
 Android and desktop apps (page code only, no wrapper file changed: they get it with their next update).
+
+## iPhone held upright: the picture is turned, 2026-12-27
+
+**Asked for:** "on iphones fullscreen doesnt work so just flip the picture". An iPhone's browsers have no full screen for a page and no
+orientation lock, so the tap that turns the picture on an Android phone did nothing there, and with the phone's rotation locked the rotate
+screen had no way past it.
+**Changed:** `touch.js`: on an iPhone (`iPhone()`: by name, or a Mac's name on a phone-sized screen) held upright, once the opening page
+has gone, `touch.place` draws the stage a quarter turn clockwise and as large as the upright window allows; no rotate screen, nothing
+held (`touch.sideways`, `html.sideways`). `sidewaysPoints` turns back what the browser says of a finger's place (`clientX` / `clientY`) and
+an element's (`getBoundingClientRect`, `getClientRects`), once for the whole page, so no screen's own code changed. `touch.css`: the save list
+and the log may be dragged across the glass, which is their up and down there. A touch that starts within 20 points of the left edge (the
+turned picture's bottom) is refused to the browser, whose Back it would be (seen: a swipe up for the log left the game), and a tap there is
+clicked by the page. iPads, Android phones and an iPhone held level are as before.
+**Checked:** simulated iPhone 16, iOS 18.5, Safari, upright: the opening page and PLAY ONLINE, the notice, the title, the story with its page
+mark, the control panel, Config (a slider, the page's drag), the log and the save list dragged, the flowchart pinched, a choice's rows, Back
+by its lower edge, the edge swipe with a page behind it, the phone turned level and back. `touch.test.mjs`: four new tests. **Not run:** a
+real iPhone; a story movie; the gallery.
+
+## iPhone: how to add the page to the Home Screen, 2026-12-27
+
+**Asked for:** "Also add instructions for people on iphone telling them to add it on homescreen". From the Home Screen the page opens with no
+browser bars, the only full screen an iPhone gives a page.
+**Changed:** `welcome.js` `HOME_SCREEN`: a heading, a line on what it gives, three steps (Share, Add, Play) and a note on saves. `home.js` shows
+it on PLAY ONLINE between the prompt and "Playing by touch" where `homeScreenDue()`: an iPhone, not opened from its icon
+(`navigator.standalone`). In all six languages, the buttons' names as in Apple's guide in each. "Open as Web App" is iOS 26's switch.
+**Checked:** simulated iPhone 16, iOS 18.5, upright: the page in each language, nothing past its edges, every Chinese letter in the cut fonts;
+the page added by those steps, opened from its icon: no steps shown, the title turned and as wide as the glass. Its storage is not Safari's
+(a mark left in Safari was not there); a file exported in Safari and imported there brought the scenes, pictures, songs and the save (I put
+the file into Files by hand: Safari was closed before it had). `touch.test.mjs`: one new test; `sitewords.test.mjs` walks the new strings.
+**Not run:** a real iPhone; iOS 26, whose menus are taken from Apple's guide. The translations are not read by speakers.
