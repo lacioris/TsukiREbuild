@@ -8,17 +8,64 @@
      put a page full screen; issue 8). No apple-mobile-web-app-status-bar-style: black-translucent left the page a status bar
      short at the bottom (iOS 18.5, 54 to 62 points of black nothing could draw into). -->
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tsukihime">
 <meta name="theme-color" content="#000000">
-<title>Tsukihime remake</title>
+<title>Tsukihime Remake – Play Online | TsukiREbuild</title>
+<meta name="description" content="Play Tsukihime -A piece of blue glass moon- in English or five other languages. This unofficial fan port runs in your browser and offline on Windows and Android.">
+<link rel="canonical" href="https://arcueid.date/">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TsukiREbuild">
+<meta property="og:url" content="https://arcueid.date/">
+<meta property="og:title" content="Tsukihime Remake – Play Online | TsukiREbuild">
+<meta property="og:description" content="Play Tsukihime -A piece of blue glass moon- in English or five other languages. This unofficial fan port runs in your browser and offline on Windows and Android.">
+<meta property="og:image" content="https://arcueid.date/assets/ui/TITLE_PARTS_JA/title_bg1.webp">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:alt" content="The full moon behind blue clouds on the Tsukihime title screen">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tsukihime Remake – Play Online | TsukiREbuild">
+<meta name="twitter:description" content="Play Tsukihime -A piece of blue glass moon- in English or five other languages. This unofficial fan port runs in your browser and offline on Windows and Android.">
+<meta name="twitter:image" content="https://arcueid.date/assets/ui/TITLE_PARTS_JA/title_bg1.webp">
+<meta name="twitter:image:alt" content="The full moon behind blue clouds on the Tsukihime title screen">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "TsukiREbuild",
+  "url": "https://arcueid.date/",
+  "mainEntity": {
+    "@type": "VideoGame",
+    "name": "TsukiREbuild",
+    "description": "An unofficial fan port of the Tsukihime remake for browsers, Windows and Android.",
+    "isBasedOn": { "@type": "VideoGame", "name": "Tsukihime -A piece of blue glass moon-" },
+    "genre": "Visual novel",
+    "gamePlatform": ["Web browser", "Windows", "Android", "macOS", "Linux"],
+    "inLanguage": ["en", "ja", "zh-Hans", "pt-BR", "ru", "ar"],
+    "image": "https://arcueid.date/assets/ui/TITLE_PARTS_JA/title_bg1.webp"
+  }
+}
+</script>
 <!-- Arcueid from the game's own art: her eyes from the config screen's face strip, her face from her standing picture (ARU_A_00_00_N00) for the home-screen icon. -->
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="touch.css">
+<link rel="preload" as="image" href="/assets/ui/TITLE_PARTS_JA/title_bg1.webp" type="image/webp" fetchpriority="high">
 </head>
 <body>
 <!-- Colour multipliers the interface draws with (0xb03e0): the choice lens flare is (1, 0.75, 1). -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tint-flare" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 .75 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
+<main>
+<header id="intro" lang="en">
+  <h1>Tsukihime <span>-A piece of blue glass moon-</span></h1>
+  <p>TsukiREbuild is an unofficial fan port of the Tsukihime remake. Play the visual novel online in English or five other languages, or download it for Windows and Android.</p>
+  <noscript>
+    <p>Enable JavaScript and WebGL&nbsp;2 to play online. Your browser keeps your saves on this device.</p>
+    <p>Read the <a href="https://github.com/waifwu/TsukiREbuild">TsukiREbuild setup and controls guide</a> for help playing offline.</p>
+  </noscript>
+</header>
 <div id="stage">
   <canvas id="gl" width="1920" height="1080"></canvas>
   <video id="movie" playsinline></video>
@@ -36,6 +83,7 @@
   <div id="toast"></div>
   <canvas id="touchfx" width="1920" height="1080"></canvas>
 </div>
+</main>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

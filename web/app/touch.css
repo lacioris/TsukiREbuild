@@ -112,6 +112,12 @@ html.touch .gl-slider::before { content: ""; position: absolute; left: 0; right:
 html.touch .modepanel.hm { height: 266px; transform: translateY(-274px); }
 html.touch .modepanel.hm.on { transform: none; }
 html.touch .hm-scroll { top: 266px; height: 814px; }
+html.touch .hm-text #intro { font-size: 34px; line-height: 46px; }
+html.touch:not(.upright) .hm-text:has(> #intro) { padding-bottom: 50px; }
+html.touch:not(.upright) .hm-text > .hm-logo:first-child:has(+ #intro) { margin: 10px auto 20px; }
+html.touch .wl-text.nogl { padding: 50px 5%; }
+html.touch.upright .nogl .wl-rows { grid-template-columns: 1fr; gap: 8px; }
+html.touch.upright .nogl .wl-what { font-size: 36px; line-height: 46px; margin-bottom: 20px; }
 /* (the Russian logo, the lower part of its canvas (style.css), at twice its size: about as tall as the others' whole one) */
 html.touch[lang="ru"] .wl-logo { width: 672px; height: 374px; background-size: 672px 778px; }
 html.touch .hm-bar { position: absolute; inset: 0; pointer-events: none; transform-origin: 0 993px; transform: scaleY(.81); }

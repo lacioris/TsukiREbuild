@@ -3,12 +3,44 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TOUCH } from "../../web/app/js/touch.js";
+import { playable } from "../../web/app/js/languages.js";
 
 const { homeDue, TABS, ABOUT, PLAY, SAVE, NONE, NONE_LINE, GITHUB, APK, DESKTOP } = await import("../../web/app/js/home.js");
 const { SECTIONS } = await import("../../web/app/js/welcome.js");
 const source = (name) => readFileSync(new URL(`../../web/app/${name}`, import.meta.url), "utf8");
 const q = (s) => new URLSearchParams(s);
 const blocks = (k) => TABS[k].sections.flatMap((s) => s.blocks);
+
+test("the opening page describes the game before JavaScript runs and shares the site's public address", () => {
+  const html = source("index.html");
+  const meta = Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const site = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const title = html.match(/<title>([^<]+)<\/title>/)[1];
+  assert.match(title, /Tsukihime Remake/i);
+  assert.match(meta.description, /unofficial/i);
+  assert.equal(site.url, "https://arcueid.date/");
+  assert.ok(html.includes(`<link rel="canonical" href="${site.url}">`));
+  assert.equal(meta["og:url"], site.url);
+  assert.equal(meta["og:site_name"], site.name);
+  const heading = html.match(/<h1>(.*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
+  assert.equal(heading, site.mainEntity.isBasedOn.name);
+  assert.deepEqual(site.mainEntity.inLanguage, playable().filter(r => !r.gated).map(r => r.html));
+  for (const prefix of ["og", "twitter"]) {
+    assert.equal(meta[prefix + ":title"], title);
+    assert.equal(meta[prefix + ":description"], meta.description);
+    assert.equal(meta[prefix + ":image"], site.mainEntity.image);
+    assert.ok(meta[prefix + ":image:alt"]);
+  }
+  const image = new URL(site.mainEntity.image);
+  assert.equal(image.origin, new URL(site.url).origin);
+  assert.ok(source("../../web-dev/assets-manifest.txt").split("\n").some(line => line.endsWith(" " + image.pathname.slice("/assets/".length))));
+});
+
+test("robots.txt points to the sitemap and only the public homepage is listed", () => {
+  assert.match(source("robots.txt"), /^Sitemap: https:\/\/arcueid\.date\/sitemap\.xml$/m);
+  const urls = [...source("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+  assert.deepEqual(urls, ["https://arcueid.date/"]);
+});
 
 test("it opens for everyone, on every visit and every address, the local server included", () => {
   for (const host of ["arcueid.date", "tsukirebuild.pages.dev", "localhost", "127.0.0.1"]) {

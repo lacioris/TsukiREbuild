@@ -16,8 +16,8 @@ import { welcomeDue, markWelcomed } from "./welcome.js";
 import { openHome, homeDue, showNoGl } from "./home.js";
 import { mediaLine, soundPlays } from "./formats.js";
 import { tr } from "./sitewords.js";
-import { LANG, ORIG, PT, RU, isBorrowed } from "./lang.js";
-import { HOST } from "./apphost.js";
+import { LANG, UILANG, ORIG, PT, RU, isBorrowed } from "./lang.js";
+import { APP, HOST } from "./apphost.js";
 import { createPresence } from "./presence.js";
 import { savesReplaced } from "./savefile.js";
 import { Preloader, RANK, movieUrl, fontsFor } from "./preload.js";
@@ -35,6 +35,17 @@ const $ = (id) => document.getElementById(id);
 const stage = $("stage");
 // A device played by touch (touch.js): its listeners go in before any other, and it fits the stage inside the safe area.
 const touch = installTouch();
+
+// Keep the opening page upright even when the renderer cannot start. Only PLAY ONLINE requests full screen.
+let fullHeld = homeDue(new URLSearchParams(location.search));
+let homeUp = fullHeld;
+if (touch.on) {
+  touch.fullHeld = () => fullHeld;
+  touch.upright = () => homeUp;
+  touch.reorient();
+}
+// The apps and translated menus have their own instructions.
+if (!homeUp || APP || UILANG !== "en") $("intro")?.remove();
 
 function fitStage() {
   if (touch.on) { touch.place(stage); return; }
@@ -1094,18 +1105,6 @@ function toggleFullscreen() {
   going.then(() => navigator.keyboard?.lock?.(["Escape"])?.catch?.(() => {})).catch((e) => toast(e.message, 3000));
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); });
-// While the opening page is up (home.js) nothing asks for it: choosing a tab, following a link or scrolling is not playing. Starting the game
-// from PLAY ONLINE asks, within that click or key (gameStarted, below), and from then on any click does, as above.
-let fullHeld = homeDue(new URLSearchParams(location.search));
-// ... and on a phone held upright it has a layout of its own, with no rotate screen: that asks for landscape only once the game has
-// started (touch.js place and turned).
-let homeUp = fullHeld;
-if (touch.on) {
-  touch.fullHeld = () => fullHeld;   // (the rotate screen's tap asks too, touch.js)
-  touch.upright = () => homeUp;
-  touch.reorient();
-  fitStage();
-}
 function enterFullscreen() {
   if (!wantFull || document.fullscreenElement) return;
   try { document.documentElement.requestFullscreen?.()?.then(() => navigator.keyboard?.lock?.(["Escape"])?.catch?.(() => {}))?.catch(() => {}); } catch { /* not here */ }
@@ -1356,5 +1355,13 @@ async function soundNotice() {
   else await newGame({ fromTitle: false });
 })().catch((e) => {
   console.error(e);
-  toast("Could not start: " + e.message, 10000);
+  const intro = document.querySelector("main > #intro");
+  const message = "Could not start: " + e.message;
+  if (intro) {
+    const error = document.createElement("div");
+    error.setAttribute("role", "alert");
+    error.setAttribute("data-nosnippet", "");
+    error.textContent = message;
+    intro.append(error);
+  } else toast(message, 10000);
 });

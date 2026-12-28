@@ -5,7 +5,7 @@
 // Chinese from sitewords.js, where the English below is looked up as it is drawn.
 // Built as the quick bar is (ui.js buildPanel), from the game's art: the mode panel's strip with its plates relettered (six on the site, four in the
 // apps), the title's picture under the system menu's sky, Config's inner panel, the game's scroll bar and help band, and the title's own prompt.
-// It opens on every visit, for everyone, with no tab chosen and no plate lit: the column holds only the game's logo and a line naming the plates, so
+// It opens on every visit, for everyone, with no tab chosen and no plate lit: the column holds only the game's logo and introduction, so
 // a stray tap starts nothing. Not where the address asks for a scene (?script, for tests and the scene links in ABOUT's Extras).
 // The Android and desktop apps (web-dev/android, web-dev/desktop) open on it too, with five tabs (tabsFor): ABOUT, SAVE DATA, LANGUAGE, EXTRAS and PLAY, the
 // site's PLAY ONLINE under the app's name for it. There is no DOWNLOAD there (it is the download). LANGUAGE has the site's four language plates, but the
@@ -246,7 +246,10 @@ export const NO_GL = {
 };
 export function showNoGl(into) {
   const page = el("div", "wl-text nogl"), box = el("div", "hm-notice");
-  box.append(el("h3", "", tr(NO_GL.head)), el("p", "hm-notice-off", tr(NO_GL.why)), blockEl(trBlock(["rows", NO_GL.rows])));
+  const intro = document.getElementById("intro");
+  if (intro) page.append(intro);
+  box.setAttribute("data-nosnippet", "");
+  box.append(el(intro ? "h2" : "h1", "", tr(NO_GL.head)), el("p", "hm-notice-off", tr(NO_GL.why)), blockEl(trBlock(["rows", NO_GL.rows])));
   page.append(box);
   into.replaceChildren(page);
   into.style.display = "block";
@@ -843,7 +846,8 @@ export async function openHome(ui, { started = null } = {}) {
       if (b === FULL_KEY_LINE) e.classList.add("hm-centre");
       return e;
     };
-    // k: a tab, or NONE: what the page opens on, the logo and a line naming the plates
+    // Move the introduction into the menu once the art is ready. Keep the translated and app-specific instructions.
+    const intro = document.getElementById("intro");
     const show = (k) => {
       tab = k;
       prompt = null;
@@ -852,7 +856,9 @@ export async function openHome(ui, { started = null } = {}) {
       updLine = updVersion = null;
       pulse = { alpha: 0, up: true };
       if (k === NONE) {
-        inner.replaceChildren(el("div", "wl-logo hm-logo"), el("p", "wl-note hm-lead", NONE_LINE));
+        const logo = el(intro ? "div" : "h1", "wl-logo hm-logo");
+        if (!intro) logo.setAttribute("aria-label", APP ? "Tsukihime" : tr("Tsukihime remake in a browser"));
+        inner.replaceChildren(logo, intro || el("p", "wl-note hm-lead", NONE_LINE));
         inner.style.opacity = "0";
         shownAt = 0;
         list.scrollTop = 0;
